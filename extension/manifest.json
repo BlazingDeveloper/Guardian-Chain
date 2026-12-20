@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ChainGuardian – DeFi Shield",
   "version": "1.0.0",
-  "description": "AI-powered transaction guard. Stops rug pulls before they happen. Powered by Slither + 8 on-chain checks.",
+  "description": "Checks crypto transactions for risk before you sign them.",
   "permissions": [
     "activeTab",
     "storage",

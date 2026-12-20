@@ -1,9 +1,9 @@
 // =====================================================================
-// 🛡️ LAYER 1: ZERO-DAY PHISHING & TYPOSQUATTING DEFENSE
+// LAYER 1: LOOKALIKE DOMAIN CHECK
 // =====================================================================
 
 const PROTECTED_DOMAINS = [
-  'app.uniswap.org', // <--- Add this just for the demo
+  'app.uniswap.org',
   'uniswap.org',
   'aave.com',
   'opensea.io',
@@ -32,7 +32,7 @@ function levenshteinDistance(a, b) {
   return matrix[b.length][a.length];
 }
 // =====================================================================
-// 🛡️ LAYER 2: AI DOM NLP & SOCIAL ENGINEERING SHIELD
+// LAYER 2: SCAM WORDING CHECK (keyword match)
 // =====================================================================
 
 function scanPageForSocialEngineering() {
@@ -71,7 +71,7 @@ function injectPhishingBanner(triggers) {
   banner.innerHTML = `
     <div style="display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px; background: rgba(255, 59, 59, 0.1); border-bottom: 1px solid rgba(255, 59, 59, 0.3); backdrop-filter: blur(10px); color: #FF3B3B; font-family: system-ui, sans-serif; font-size: 13px; z-index: 2147483647; position: fixed; top: 0; left: 0; right: 0;">
       <span style="font-size: 16px;">🚨</span>
-      <strong>ChainGuardian AI Warning:</strong> High social engineering risk detected on this page. 
+      <strong>ChainGuardian warning:</strong> High social engineering risk detected on this page. 
       <span style="opacity: 0.8;">(Triggers: ${triggers.slice(0,2).join(', ')})</span>
       <button onclick="this.parentElement.remove()" style="background: transparent; border: 1px solid #FF3B3B; color: #FF3B3B; border-radius: 4px; padding: 4px 8px; margin-left: 12px; cursor: pointer; font-size: 11px;">Dismiss</button>
     </div>
@@ -97,11 +97,7 @@ function checkDomainPhishing() {
   return null; 
 }
 
-console.log("🔥 ChainGuardian MAIN WORLD HOOKED");
 (function () {
-  const BACKEND = 'http://localhost:3000';
-  const RISK_THRESHOLD = 0;
-
   // ─── Patch ethereum provider ─────────────────────────────────────────────────
   function patchProvider(provider) {
     if (!provider || provider.__chainGuardianPatched) return;
@@ -110,90 +106,64 @@ console.log("🔥 ChainGuardian MAIN WORLD HOOKED");
     const originalRequest = provider.request.bind(provider);
 
     provider.request = async function (args) {
-      const { method, params } = args;
+      const tx = args.method === 'eth_sendTransaction' && args.params && args.params[0];
+      if (!tx) return originalRequest(args);
 
-      if (method === 'eth_sendTransaction' && params && params[0]) {
-        const tx = params[0];
-        // HACKATHON DEMO MODE: Intercept ALL transactions
-        const isHighRisk = true; 
+      const result = await analyzeTransaction(tx);
+      if (result.disabled) return originalRequest(args);
 
-        if (isHighRisk) {
-          try {
-            const result = await analyzeTransaction(tx);
-
-            if (result.risk >= RISK_THRESHOLD) {
-              const userChoice = await showRiskPopup(result, tx);
-
-              if (userChoice === 'block') {
-                console.log('[ChainGuardian] BLOCKED');
-                const err = new Error('ChainGuardian: transaction blocked by user');
-                err.code = 4001; 
-                return Promise.reject(err);
-              } else {
-                logIntent(tx, result).catch(() => {});
-                return originalRequest(args);
-              }
-            }
-            return originalRequest(args);
-          } catch (e) {
-            console.warn('[ChainGuardian] Error:', e.message);
-            return Promise.reject(e);
-          }
-        }
+      const userChoice = await showRiskPopup(result);
+      if (userChoice === 'block') {
+        const err = new Error('ChainGuardian: transaction blocked by user');
+        err.code = 4001; // EIP-1193: user rejected the request
+        throw err;
       }
       return originalRequest(args);
     };
-  } 
+  }
 
-  // ─── Analyze transaction via backend ─────────────────────────────────────────
-  async function analyzeTransaction(tx) {
+  // ─── Ask the extension to analyze the transaction ────────────────────────────
+  function analyzeTransaction(tx) {
     return new Promise((resolve) => {
-      window.addEventListener('CG_RESPONSE_READY', (e) => {
-        try {
-          const data = JSON.parse(e.detail);
-          resolve(data);
-        } catch (err) {
-          resolve(localFallbackCheck(tx));
-        }
-      }, { once: true });
-
-      const payload = JSON.stringify({ tx });
-      const event = new CustomEvent('CG_REQUEST_ANALYSIS', { detail: payload });
-      window.dispatchEvent(event);
-
-      setTimeout(() => resolve(localFallbackCheck(tx)), 15000);
+      const id = crypto.randomUUID(); // keeps simultaneous requests apart
+      const finish = (result) => {
+        clearTimeout(timer);
+        window.removeEventListener('CG_RESPONSE_READY', onResponse);
+        resolve(result);
+      };
+      const onResponse = (e) => {
+        let reply;
+        try { reply = JSON.parse(e.detail); } catch { return; }
+        if (reply.id !== id) return;
+        const r = reply.result;
+        // Anything without a real score is a failure, never a pass.
+        finish(r && (r.disabled || typeof r.risk === 'number') ? r : localFallbackCheck(tx));
+      };
+      const timer = setTimeout(() => finish(localFallbackCheck(tx)), 20000);
+      window.addEventListener('CG_RESPONSE_READY', onResponse);
+      window.dispatchEvent(new CustomEvent('CG_REQUEST_ANALYSIS', { detail: JSON.stringify({ id, tx }) }));
     });
   }
 
-  // ─── Local fallback when backend is down ─────────────────────────────────────
+  // ─── Local fallback when the API cannot be reached ───────────────────────────
   function localFallbackCheck(tx) {
-    let score = 0;
-    const flags = [];
-
-    if (tx.data && tx.data.includes('ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff')) {
-      score += 35;
-      flags.push('Unlimited approval detected');
-    }
-
-    if (!tx.to || tx.to === '0x0000000000000000000000000000000000000000') {
-      score += 30;
-      flags.push('Zero or missing recipient address');
-    }
-
+    const unlimited = /^0x095ea7b3.{64}f{64}/i.test(tx.data || '');
     return {
-      risk: Math.min(score, 100),
-      aiExplain: '⚠️ Backend offline – basic check only. ' + (flags.join(', ') || 'No local flags found.'),
+      risk: unlimited ? 50 : 0,
+      verdict: unlimited ? 'medium' : 'incomplete',
+      aiExplain: unlimited
+        ? 'The ChainGuardian API is offline. This transaction gives unlimited access to your tokens.'
+        : 'The ChainGuardian API is offline, so this transaction has not been checked.',
+      hindi: 'पूरी जाँच नहीं हो सकी। सावधानी से आगे बढ़ें।',
       slither: [],
-      whale: 0,
-      checks: { unlimited: score > 0 },
-      offline: true
+      whale: null,
+      checks: { unlimited },
+      offline: true,
     };
   }
 
   // ─── Show risk popup ─────────────────────────────────────────────────────────
-  // ─── Show risk popup ─────────────────────────────────────────────────────────
-// ─── Show risk popup ─────────────────────────────────────────────────────────
-function showRiskPopup(result, tx) {
+function showRiskPopup(result) {
   return new Promise((resolve) => {
     const existing = document.getElementById('cg-overlay');
     if (existing) existing.remove();
@@ -201,12 +171,19 @@ function showRiskPopup(result, tx) {
     const overlay = document.createElement('div');
     overlay.id = 'cg-overlay';
 
-    const riskColor = result.risk >= 80 ? '#FF3B3B' : result.risk >= 50 ? '#FF8C00' : '#00FF88';
-    const riskLabel = result.risk >= 80 ? 'CRITICAL DANGER' : result.risk >= 50 ? 'HIGH RISK' : 'LOW RISK';
-
-    let pillHtml = result.risk < 50 
-      ? `<div class="cg-pill" style="background: rgba(0, 255, 136, 0.15); color: #00ff88; border: 1px solid rgba(0, 255, 136, 0.3);"><span>✓</span> VERIFIED SAFE</div>`
-      : `<div class="cg-pill" style="background: rgba(255, 59, 59, 0.15); color: #FF3B3B; border: 1px solid rgba(255, 59, 59, 0.3);"><span>🚨</span> MALICIOUS TARGET</div>`;
+    const LOOK = {
+      critical: ['#FF3B3B', 'CRITICAL DANGER'],
+      high: ['#FF3B3B', 'HIGH RISK'],
+      medium: ['#FF8C00', 'MEDIUM RISK'],
+      incomplete: ['#F0C040', 'NOT FULLY CHECKED'],
+      low: ['#00FF88', 'LOW RISK'],
+    };
+    const [riskColor, riskLabel] = LOOK[result.verdict] || LOOK.incomplete;
+    const looksFine = result.verdict === 'low';
+    const pillHtml = `<div class="cg-pill" style="background: ${riskColor}26; color: ${riskColor}; border: 1px solid ${riskColor}4d;">${looksFine ? 'No major risks found' : 'Check before you sign'}</div>`;
+    // null means the check did not run, which is different from passing it.
+    const row = (name, value, bad, good) => `<tr><td>${name}</td><td>${value == null ? 'Not checked' : value ? `<span style="color:#FF3B3B">${bad}</span>` : good}</td></tr>`;
+    const checks = result.checks || {};
 
     const rawAiText = result.aiExplain || 'Risk signals detected.';
     const aiSentences = rawAiText.split('. ').filter(s => s.trim().length > 0);
@@ -217,19 +194,17 @@ function showRiskPopup(result, tx) {
       </div>
     `).join('');
 
-    let hindiMsg = result.risk >= 80 
-      ? `🇮🇳 यह लेनदेन खतरनाक है! ${result.risk}% जोखिम – अपना पैसा बचाएं, BLOCK करें! 🛑`
-      : `🇮🇳 यह लेनदेन सुरक्षित है। ${result.risk}% जोखिम – आप आगे बढ़ सकते हैं।`;
+    const hindiMsg = escHtml(result.hindi || '');
 
     const domainWarning = checkDomainPhishing();
 
     // DYNAMIC BUTTON LOGIC
     let actionBtnsHtml = '';
-    if (result.risk < 50) {
-      // Safe UI
+    if (looksFine) {
+      // Low-risk UI
       actionBtnsHtml = `
         <button id="cg-btn-cancel" class="cg-btn-secondary">Go Back</button>
-        <button id="cg-btn-proceed" class="cg-btn-primary-safe">✅ Proceed Safely</button>
+        <button id="cg-btn-proceed" class="cg-btn-primary-safe">Continue</button>
       `;
     } else {
       // Danger UI
@@ -264,16 +239,6 @@ function showRiskPopup(result, tx) {
           overflow-y: auto;
           animation: cgSlideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1);
         }
-
-        #cg-card::after {
-          content: ''; position: absolute; top: -50%; left: -150%; width: 200%; height: 200%;
-          background: linear-gradient(45deg, transparent, rgba(255,255,255,0.05), transparent);
-          transform: rotate(45deg);
-          animation: scanRay 3s ease-in-out infinite;
-          pointer-events: none;
-        }
-
-        @keyframes scanRay { 0% { left: -150%; } 100% { left: 150%; } }
 
         #cg-risk-score {
           font-size: 72px; font-weight: 950; letter-spacing: -4px; margin: 0;
@@ -317,7 +282,7 @@ function showRiskPopup(result, tx) {
       <div id="cg-card">
         <div style="text-align: center; margin-bottom: 24px;">
           ${pillHtml}
-          <h1 id="cg-risk-score">${result.risk}%</h1>
+          <h1 id="cg-risk-score">${result.verdict === 'incomplete' ? '?' : `${Number(result.risk)}%`}</h1>
           <p style="color: ${riskColor}; font-size: 11px; font-weight: 800; letter-spacing: 4px; text-transform: uppercase;">${riskLabel}</p>
         </div>
         
@@ -327,14 +292,14 @@ function showRiskPopup(result, tx) {
 
         <div id="cg-details-pane">
           <table class="cg-table">
-            <thead><tr><th>Factor</th><th>Value</th><th>Impact</th></tr></thead>
+            <thead><tr><th>Check</th><th>Result</th></tr></thead>
             <tbody>
-              <tr><td>Domain</td><td>${domainWarning ? `<span style="color:#FF3B3B">Phishing: ${domainWarning.fake}</span>` : 'Verified Safe'}</td><td class="cg-highlight">${domainWarning ? 'FATAL' : '+0'}</td></tr>
-              <tr><td>Whale</td><td>${result.whale > 0 ? result.whale + '% Top Holder' : 'Decentralized'}</td><td class="cg-highlight">+${result.whale > 50 ? '25' : '0'}</td></tr>
-              <tr><td>Slither</td><td>${result.slither ? result.slither.length : 0} Vulnerabilities</td><td class="cg-highlight">+${result.slither && result.slither.length > 0 ? '20' : '0'}</td></tr>
-              <tr><td>Approval</td><td>${result.checks && result.checks.unlimited ? '<span style="color:#FF3B3B">uint256.max</span>' : 'Standard Limit'}</td><td class="cg-highlight">+${result.checks && result.checks.unlimited ? '20' : '0'}</td></tr>
-              <tr><td>Simulation</td><td>${result.checks && result.checks.drainDetected ? '<span style="color:#FF3B3B">Balance Drain</span>' : 'Safe Execution'}</td><td class="cg-highlight">+${result.checks && result.checks.drainDetected ? '25' : '0'}</td></tr>
-              <tr><td>GoPlus API</td><td>${result.checks && result.checks.honeypot ? '<span style="color:#FF3B3B">Honeypot Detected</span>' : 'Clean Token'}</td><td class="cg-highlight">+${result.checks && result.checks.honeypot ? 'FATAL' : '0'}</td></tr>
+              ${row('Website address', Boolean(domainWarning), domainWarning ? `Looks like a fake of ${escHtml(domainWarning.real)}` : '', 'No lookalike found')}
+              ${row('Top holder', result.whale == null ? null : result.whale > 50, `Holds ${Number(result.whale)}%`, `Holds ${Number(result.whale)}%`)}
+              ${row('Approval', checks.unlimited, 'Unlimited', 'Limited or none')}
+              ${row('Source code', checks.unverified, 'Not verified', 'Verified')}
+              ${row('Simulation', checks.drainDetected, 'Drains tokens', 'No drain')}
+              ${row('Honeypot', checks.honeypot, 'Detected', 'Not detected')}
             </tbody>
           </table>
         </div>
@@ -350,7 +315,7 @@ function showRiskPopup(result, tx) {
     document.body.appendChild(overlay);
 
     // DYNAMIC BUTTON LISTENERS
-    if (result.risk < 50) {
+    if (looksFine) {
       document.getElementById('cg-btn-proceed').onclick = () => { overlay.remove(); resolve('approve'); };
       document.getElementById('cg-btn-cancel').onclick = () => { overlay.remove(); resolve('block'); };
     } else {
@@ -380,11 +345,6 @@ function showRiskPopup(result, tx) {
     document.addEventListener('keydown', keyHandler);
   });
 }
-
-  // ─── Log intent on-chain ──────────────────────────────────────────────────────
-  async function logIntent(tx, result) {
-    console.log('[ChainGuardian] Intent logged (bypassed for demo)');
-  }
 
   // ─── HTML escape helper ───────────────────────────────────────────────────────
   function escHtml(str) {
@@ -418,5 +378,4 @@ function showRiskPopup(result, tx) {
   }
 
   startGuardian();
-  console.log('%c[ChainGuardian] 🛡️ AGGRESSIVE MODE ACTIVE', 'color:#00ff88;font-weight:bold;');
 })();
