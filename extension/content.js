@@ -70,7 +70,6 @@ function injectPhishingBanner(triggers) {
   banner.id = 'cg-phishing-banner';
   banner.innerHTML = `
     <div style="display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px; background: rgba(255, 59, 59, 0.1); border-bottom: 1px solid rgba(255, 59, 59, 0.3); backdrop-filter: blur(10px); color: #FF3B3B; font-family: system-ui, sans-serif; font-size: 13px; z-index: 2147483647; position: fixed; top: 0; left: 0; right: 0;">
-      <span style="font-size: 16px;">🚨</span>
       <strong>ChainGuardian warning:</strong> High social engineering risk detected on this page. 
       <span style="opacity: 0.8;">(Triggers: ${triggers.slice(0,2).join(', ')})</span>
       <button onclick="this.parentElement.remove()" style="background: transparent; border: 1px solid #FF3B3B; color: #FF3B3B; border-radius: 4px; padding: 4px 8px; margin-left: 12px; cursor: pointer; font-size: 11px;">Dismiss</button>
@@ -209,7 +208,7 @@ function showRiskPopup(result) {
     } else {
       // Danger UI
       actionBtnsHtml = `
-        <button id="cg-btn-block" class="cg-btn-primary-danger">🛡️ BLOCK TRANSACTION</button>
+        <button id="cg-btn-block" class="cg-btn-primary-danger">BLOCK TRANSACTION</button>
         <button id="cg-btn-force" class="cg-btn-secondary">Force Approve</button>
       `;
     }
@@ -288,7 +287,7 @@ function showRiskPopup(result) {
         
         <div id="cg-ai-container">${aiBulletsHtml}</div>
 
-        <button id="cg-toggle-details">📊 View Analysis Data ▾</button>
+        <button id="cg-toggle-details">View Analysis Data ▾</button>
 
         <div id="cg-details-pane">
           <table class="cg-table">
@@ -331,7 +330,7 @@ function showRiskPopup(result) {
       e.stopPropagation();
       if (detailsPane.style.display === 'block') {
         detailsPane.style.display = 'none';
-        toggleBtn.innerHTML = '📊 VIEW ANALYSIS DATA ▾';
+        toggleBtn.innerHTML = 'VIEW ANALYSIS DATA ▾';
       } else {
         detailsPane.style.display = 'block';
         toggleBtn.innerHTML = '▴ HIDE ANALYSIS DATA';

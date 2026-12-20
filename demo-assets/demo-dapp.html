@@ -148,9 +148,9 @@
 <body>
 <div class="container">
   <header>
-    <div class="demo-badge">🛡️ ChainGuardian Demo · Sepolia Testnet</div>
+    <div class="demo-badge">ChainGuardian demo · Sepolia testnet</div>
     <h1>DeFi dApp <span>Demo</span></h1>
-    <p class="subtitle">Click "Approve" on any scenario below — ChainGuardian will intercept it</p>
+    <p class="subtitle">Click "Approve" on any scenario below and ChainGuardian will step in</p>
   </header>
 
   <div class="wallet-bar">
@@ -163,29 +163,26 @@
 
   <div class="scenarios">
     <div class="scenario-card safe" onclick="selectScenario('clean')">
-      <div class="scenario-icon">✅</div>
       <div class="scenario-title">SafeToken</div>
       <div class="scenario-desc">A plain ERC-20 token</div>
       <span class="scenario-risk risk-low">Example: ordinary token</span>
     </div>
 
     <div class="scenario-card rug" onclick="selectScenario('rug')">
-      <div class="scenario-icon">🐋</div>
       <div class="scenario-title">RugToken</div>
-      <div class="scenario-desc">Whale holds 82% of supply — classic rug pull setup</div>
+      <div class="scenario-desc">One wallet holds 82% of the supply</div>
       <span class="scenario-risk risk-med">Example: concentrated supply</span>
     </div>
 
     <div class="scenario-card malicious" onclick="selectScenario('malicious')">
-      <div class="scenario-icon">💀</div>
       <div class="scenario-title">MaliciousContract</div>
-      <div class="scenario-desc">Reentrancy + delegatecall + unlimited approve = rug + hack</div>
+      <div class="scenario-desc">Uses reentrancy, delegatecall and unlimited approval</div>
       <span class="scenario-risk risk-high">Example: dangerous code</span>
     </div>
   </div>
 
   <div class="approve-section">
-    <h2>📋 Transaction Details</h2>
+    <h2>Transaction details</h2>
     <div class="tx-detail">
       <span class="tx-label">Contract</span>
       <span class="tx-value" id="tx-contract">Select a scenario above</span>
@@ -204,7 +201,7 @@
     </div>
 
     <button class="approve-btn" onclick="triggerApprove()" id="approve-btn" disabled>
-      ⚡ Approve Token (ChainGuardian will intercept)
+      Approve token (ChainGuardian will intercept)
     </button>
   </div>
 
@@ -214,7 +211,7 @@
 
   <footer>
     ChainGuardian v1.0 · Sepolia Testnet Only<br>
-    🇮🇳 Protecting Indian DeFi beginners from rug pulls
+    Protecting Indian DeFi beginners from rug pulls
   </footer>
 </div>
 
@@ -290,7 +287,7 @@ async function triggerApprove() {
 
   const contractAddr = CONTRACTS[selectedScenario];
   if (!contractAddr || contractAddr.includes('YOUR')) {
-    log('⚠️ Update CONTRACTS object with your deployed Sepolia addresses!', 'err');
+    log('Update the CONTRACTS object with your deployed Sepolia addresses!', 'err');
     return;
   }
 
@@ -315,7 +312,7 @@ async function triggerApprove() {
     log('TX sent (user chose Force Approve): ' + txHash, 'ok');
   } catch (e) {
     if (e.message.includes('ChainGuardian') || e.message.includes('blocked')) {
-      log('🛡️ BLOCKED by ChainGuardian! User is safe.', 'ok');
+      log('Blocked by ChainGuardian.', 'ok');
     } else if (e.message.includes('rejected')) {
       log('User rejected in wallet popup', 'inf');
     } else {
