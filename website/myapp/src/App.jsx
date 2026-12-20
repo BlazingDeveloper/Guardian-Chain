@@ -1,19 +1,14 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 
 /* ─────────────────────────────────────────
    MOTION HOOK — respects prefers-reduced-motion
 ───────────────────────────────────────── */
-const usePrefersReducedMotion = () => {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReduced(mq.matches);
-    const h = (e) => setReduced(e.matches);
-    mq.addEventListener("change", h);
-    return () => mq.removeEventListener("change", h);
-  }, []);
-  return reduced;
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const watchReducedMotion = (onChange) => {
+  reducedMotion.addEventListener("change", onChange);
+  return () => reducedMotion.removeEventListener("change", onChange);
 };
+const usePrefersReducedMotion = () => useSyncExternalStore(watchReducedMotion, () => reducedMotion.matches);
 
 /* ─────────────────────────────────────────
    INTERSECTION OBSERVER HOOK
@@ -54,23 +49,6 @@ const Reveal = ({ children, delay = 0, y = 28, x = 0, scale = 1, className = "" 
     >
       {children}
     </div>
-  );
-};
-
-/* ─────────────────────────────────────────
-   STAGGER WRAPPER — animates children in sequence
-───────────────────────────────────────── */
-const Stagger = ({ children, baseDelay = 0, step = 80 }) => {
-  const reduced = usePrefersReducedMotion();
-  return (
-    <>
-      {Array.isArray(children)
-        ? children.map((child, i) =>
-            <Reveal key={i} delay={reduced ? 0 : baseDelay + i * step}>{child}</Reveal>
-          )
-        : <Reveal delay={baseDelay}>{children}</Reveal>
-      }
-    </>
   );
 };
 
@@ -199,15 +177,6 @@ const ThreatWave = () => (
       points="0,40 40,32 80,42 120,24 160,38 200,18 240,34 280,12 320,30 360,44 400,22 440,36 480,14 520,32 560,42 600,20 640,34 680,26 720,40 760,18 800,32"
       fill="none" stroke="#F0EDE6" strokeWidth="1" strokeLinejoin="round" />
   </svg>
-);
-
-// Section divider with subtle wave
-const WaveDivider = ({ flip = false }) => (
-  <div style={{ overflow: "hidden", lineHeight: 0, transform: flip ? "scaleY(-1)" : "none" }}>
-    <svg viewBox="0 0 1440 28" preserveAspectRatio="none" style={{ width: "100%", height: 28, display: "block" }}>
-      <path d="M0,14 C240,28 480,0 720,14 C960,28 1200,0 1440,14 L1440,28 L0,28 Z" fill="#F0EDE6" />
-    </svg>
-  </div>
 );
 
 /* ─────────────────────────────────────────
