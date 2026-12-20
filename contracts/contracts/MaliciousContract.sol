@@ -3,7 +3,7 @@ pragma solidity ^0.8.20;
 
 /**
  * @title MaliciousContract  
- * @notice DEMO CONTRACT for ChainGuardian hackathon
+ * @notice DEMO CONTRACT for ChainGuardian
  * @dev Contains deliberate Slither-detectable vulnerabilities:
  *      1. Reentrancy (like Euler Finance / DAO hack pattern)
  *      2. Arbitrary delegatecall

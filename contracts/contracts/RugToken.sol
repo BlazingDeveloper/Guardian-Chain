@@ -3,7 +3,7 @@ pragma solidity ^0.8.20;
 
 /**
  * @title RugToken
- * @notice DEMO CONTRACT for ChainGuardian hackathon
+ * @notice DEMO CONTRACT for ChainGuardian
  * @dev Simulates a rug pull token: deployer holds 82% of supply
  *      Used to trigger whale concentration check in ChainGuardian
  *      DEPLOY ON SEPOLIA ONLY - for demonstration purposes
