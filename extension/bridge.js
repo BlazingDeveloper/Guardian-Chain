@@ -1,21 +1,17 @@
-// bridge.js - Runs in ISOLATED world to bypass CSP
-console.log('[ChainGuardian] Bridge loaded and listening.');
-
-window.addEventListener('CG_REQUEST_ANALYSIS', (event) => {
-  console.log('[ChainGuardian Bridge] Request received from webpage!');
-  
+// bridge.js runs in the isolated world. It passes requests from the page to the
+// service worker, which the page itself cannot reach.
+window.addEventListener('CG_REQUEST_ANALYSIS', async (event) => {
+  const reply = (id, result) => window.dispatchEvent(
+    new CustomEvent('CG_RESPONSE_READY', { detail: JSON.stringify({ id, result }) }),
+  );
+  let id;
   try {
-    const data = JSON.parse(event.detail);
-    
-    // Ask background.js to do the fetch
-    chrome.runtime.sendMessage({ type: 'ANALYZE_TX_REMOTE', tx: data.tx }, (response) => {
-      console.log('[ChainGuardian Bridge] Response from background:', response);
-      
-      // Send the result back to content.js
-      const reply = new CustomEvent('CG_RESPONSE_READY', { detail: JSON.stringify(response) });
-      window.dispatchEvent(reply);
-    });
-  } catch (e) {
-    console.error('[ChainGuardian Bridge] Error processing message:', e);
+    const request = JSON.parse(event.detail);
+    id = request.id;
+    const { guardianActive } = await chrome.storage.local.get('guardianActive');
+    if (guardianActive === false) return reply(id, { disabled: true });
+    reply(id, await chrome.runtime.sendMessage({ type: 'ANALYZE_TX_REMOTE', tx: request.tx }));
+  } catch (err) {
+    reply(id, { error: err.message, offline: true });
   }
 });

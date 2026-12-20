@@ -1,10 +1,9 @@
+// Set these in your shell. Never commit a private key, even a testnet one.
+const { SEPOLIA_RPC_URL, DEPLOYER_PRIVATE_KEY } = process.env;
+
 export default {
-    solidity: "0.8.20",
-    networks: {
-      sepolia: {
-        type: "http",   // ✅ REQUIRED in Hardhat v3
-        url: "https://eth-sepolia.g.alchemy.com/v2/YOUR_ALCHEMY_KEY",
-        accounts: ["REMOVED"]
-      }
-    }
-  };
+  solidity: '0.8.20',
+  networks: SEPOLIA_RPC_URL && DEPLOYER_PRIVATE_KEY
+    ? { sepolia: { type: 'http', url: SEPOLIA_RPC_URL, accounts: [DEPLOYER_PRIVATE_KEY] } }
+    : {},
+};
